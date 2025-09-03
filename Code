@@ -1,0 +1,115 @@
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+import scipy.stats
+import statsmodels.api as sm
+from statsmodels.formula.api import ols
+import requests
+import io
+from scipy.stats import levene
+
+# Read the dataset from the URL
+URL = 'https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/IBMDeveloperSkillsNetwork-ST0151EN-SkillsNetwork/labs/boston_housing.csv'
+response = requests.get(URL)
+
+# Convert to a file-like object
+boston_url = io.StringIO(response.text)
+
+# Load into DataFrame
+boston_df = pd.read_csv(boston_url)
+
+
+#Boxplot 1
+## Set y-axis ticks to go up in 5s
+plt.yticks(range(0, int(boston_df['MEDV'].max()) + 5,5))
+## Generate boxplot
+ax = sns.boxplot(y='MEDV', data=boston_df)
+plt.ylabel("Median value of owner-occupied homes in $1000's")
+plt.show()
+
+
+# Generate barplot
+sns.set(style="whitegrid")
+ax = sns.barplot(x='CHAS', y='MEDV', data=boston_df)
+plt.xlabel("Charles River dummy variable")
+plt.ylabel("Median value of owner-occupied homes in $1000's")
+plt.show()
+
+# T test
+## H0: There is no difference in the mean MEDV between homes near the Charles River and those not near it.
+## H1: There is a difference in the mean MEDV between the two groups.
+## Split MEDV into CHAS = 0 and CHAS = 1
+group0 = boston_df[boston_df['CHAS'] == 0]['MEDV']
+group1 = boston_df[boston_df['CHAS'] == 1]['MEDV']
+## Run the T test
+t_stat, t_p_value = scipy.stats.ttest_ind(group0, group1, equal_var=True)
+print(f"The T statistic is {t_stat} and the p value is {t_p_value}")
+## Conclusions
+if t_p_value<0.05:
+   print("Therefore, there is sufficient evidence to reject the null hypothesis.")
+else:
+   print("Therefore, there is insufficient evidence to reject the null hypothesis.")
+
+#Boxplot 2
+bins = [0, 35, 70, 100]
+labels = ['≤35 years', '36–70 years', '>70 years']
+boston_df['AGE_Group'] = pd.cut(boston_df['AGE'], bins=bins, labels=labels, right=True)
+
+##Create boxplot
+sns.boxplot(x='AGE_Group', y='MEDV', data=boston_df)
+plt.xlabel('Age Group of Homes')
+plt.ylabel('Median value of owner-occupied homes in $1000s')
+plt.show()
+
+#ANOVA
+model = ols('MEDV ~ C(AGE_Group)', data=boston_df).fit()
+anova_table = sm.stats.anova_lm(model, typ=2)
+print(anova_table)
+p_value = anova_table['PR(>F)'][0]
+if p_value < 0.05:
+    print("There is a statistically significant difference in MEDV across age groups.")
+else:
+    print("There is no statistically significant difference in MEDV across age groups.")
+
+
+
+
+#Scatterplot
+ax = sns.scatterplot(x="NOX", y="INDUS", data=boston_df)
+##Rename axis labels
+plt.xlabel("Nitric Oxides concentration (parts per 10 million)")
+plt.ylabel("Proportion of non-retail business acres per town")
+plt.show()
+
+#Pearson correlation
+##H0: There is no linear correlation between NOX and INDUS
+##H1: There is a linear correlation between NOX and INDUS
+scipy.stats.pearsonr(boston_df['NOX'], boston_df['INDUS'])
+corr_coef, p_value = scipy.stats.pearsonr(boston_df['NOX'], boston_df['INDUS'])
+print(f"The correlation coefficient is {corr_coef} and the p value is {p_value}")
+
+if p_value<0.05:
+    print("Therefore, there is sufficient evidence to reject the null hypothesis.")
+else:
+    print("Therefore, there is insufficient evidence to reject the null hypothesis.")
+    
+#Histogram
+sns.histplot(boston_df['PTRATIO'], bins=15, kde=True, color='blue')
+plt.xlabel('Pupil-to-Teacher Ratio')
+plt.ylabel('Frequency')
+plt.show()
+
+#Regression Analysis
+## Define independent and dependent variables
+X = boston_df['DIS']
+y = boston_df['MEDV']
+## Add constant term for intercept
+X = sm.add_constant(X)
+## Fit the model
+model = sm.OLS(y, X).fit()
+## Print summary
+print(model.summary())
+
+
+
+
